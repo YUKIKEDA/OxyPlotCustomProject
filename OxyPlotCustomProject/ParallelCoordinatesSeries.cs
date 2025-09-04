@@ -177,6 +177,63 @@ namespace OxyPlotCustomProject
         public double AxisThickness { get; set; }
 
         /// <summary>
+        /// カスタムツールチップテキスト生成用のデリゲート
+        /// nullの場合はデフォルトの生成方法を使用
+        /// </summary>
+        public Func<int, string>? CustomTooltipTextGenerator { get; set; }
+
+        /// <summary>
+        /// ツールチップのヘッダーテキストフォーマット
+        /// {0} が線のインデックスに置換されます
+        /// </summary>
+        public string TooltipHeaderFormat { get; set; }
+
+        /// <summary>
+        /// ツールチップの次元値フォーマット
+        /// {0} が次元ラベル、{1} が値に置換されます
+        /// </summary>
+        public string TooltipDimensionFormat { get; set; }
+
+        /// <summary>
+        /// ツールチップのカラー値フォーマット
+        /// {0} がカラー値に置換されます
+        /// </summary>
+        public string TooltipColorValueFormat { get; set; }
+
+        /// <summary>
+        /// ツールチップのカラー値ラベル
+        /// </summary>
+        public string TooltipColorValueLabel { get; set; }
+
+        /// <summary>
+        /// ツールチップにカラー値を表示するかどうか
+        /// </summary>
+        public bool ShowColorValueInTooltip { get; set; }
+
+        /// <summary>
+        /// ツールチップの数値表示精度（小数点以下の桁数）
+        /// </summary>
+        public int TooltipNumberPrecision { get; set; }
+
+        /// <summary>
+        /// 指定したライン番号の色情報を取得します（ツールチップ用）
+        /// </summary>
+        /// <param name="lineIndex">ラインのインデックス</param>
+        /// <returns>色情報</returns>
+        public (OxyColor Color, double? ColorValue) GetLineColorInfo(int lineIndex)
+        {
+            var color = GetBaseLineColor(lineIndex);
+            double? colorValue = null;
+            
+            if (ColorValues != null && lineIndex < ColorValues.Length)
+            {
+                colorValue = ColorValues[lineIndex];
+            }
+            
+            return (color, colorValue);
+        }
+
+        /// <summary>
         /// ParallelCoordinatesSeriesの新しいインスタンスを初期化します
         /// </summary>
         public ParallelCoordinatesSeries()
@@ -216,6 +273,15 @@ namespace OxyPlotCustomProject
             // 軸のデフォルト値
             AxisColor = OxyColors.Black;
             AxisThickness = 1.0;
+            
+            // ツールチップのデフォルト値
+            CustomTooltipTextGenerator = null;
+            TooltipHeaderFormat = "Data Point {0}";
+            TooltipDimensionFormat = "{0}: {1}";
+            TooltipColorValueFormat = "{0}";
+            TooltipColorValueLabel = "Color Value";
+            ShowColorValueInTooltip = true;
+            TooltipNumberPrecision = 2;
         }
 
         /// <summary>
@@ -916,16 +982,60 @@ namespace OxyPlotCustomProject
         /// </summary>
         /// <param name="lineIndex">線のインデックス</param>
         /// <returns>ツールチップテキスト</returns>
-        private string CreateTooltipText(int lineIndex)
+        public string CreateTooltipText(int lineIndex)
         {
-            // TODO ツールチップテキストの作成をより柔軟にできるようにする
+            // カスタムツールチップテキスト生成器が設定されている場合はそれを使用
+            if (CustomTooltipTextGenerator != null)
+            {
+                try
+                {
+                    return CustomTooltipTextGenerator(lineIndex);
+                }
+                catch (Exception ex)
+                {
+                    // カスタム生成器でエラーが発生した場合はデフォルトの方法にフォールバック
+                    return CreateDefaultTooltipText(lineIndex, $"Error in custom tooltip: {ex.Message}");
+                }
+            }
+
+            // デフォルトのツールチップテキスト生成
+            return CreateDefaultTooltipText(lineIndex);
+        }
+
+        /// <summary>
+        /// デフォルトのツールチップテキストを作成します
+        /// </summary>
+        /// <param name="lineIndex">線のインデックス</param>
+        /// <param name="errorMessage">エラーメッセージ（オプション）</param>
+        /// <returns>デフォルトのツールチップテキスト</returns>
+        private string CreateDefaultTooltipText(int lineIndex, string? errorMessage = null)
+        {
             if (Dimensions == null || Dimensions.Count == 0 || lineIndex < 0)
             {
                 return $"Line {lineIndex}";
             }
 
             var tooltipLines = new List<string>();
-            tooltipLines.Add($"Data Point {lineIndex}");
+
+            // エラーメッセージがある場合は表示
+            if (!string.IsNullOrEmpty(errorMessage))
+            {
+                tooltipLines.Add(errorMessage);
+                tooltipLines.Add(""); // 空行
+            }
+
+            // ヘッダーを追加
+            string header;
+            try
+            {
+                header = string.Format(TooltipHeaderFormat, lineIndex);
+            }
+            catch (FormatException)
+            {
+                // フォーマット文字列が無効な場合はデフォルトを使用
+                header = $"Data Point {lineIndex}";
+            }
+            tooltipLines.Add(header);
             tooltipLines.Add(""); // 空行
 
             // 各次元の値を表示
@@ -935,15 +1045,39 @@ namespace OxyPlotCustomProject
                 if (lineIndex < dimension.Values.Length)
                 {
                     double value = dimension.Values[lineIndex];
-                    tooltipLines.Add($"{dimension.Label}: {value:F2}");
+                    string formattedValue = value.ToString($"F{TooltipNumberPrecision}");
+                    string dimensionText;
+                    try
+                    {
+                        dimensionText = string.Format(TooltipDimensionFormat, dimension.Label, formattedValue);
+                    }
+                    catch (FormatException)
+                    {
+                        // フォーマット文字列が無効な場合はデフォルトを使用
+                        dimensionText = $"{dimension.Label}: {formattedValue}";
+                    }
+                    tooltipLines.Add(dimensionText);
                 }
             }
 
             // カラー値がある場合は表示
-            if (ColorValues != null && lineIndex < ColorValues.Length)
+            if (ShowColorValueInTooltip && ColorValues != null && lineIndex < ColorValues.Length)
             {
                 tooltipLines.Add(""); // 空行
-                tooltipLines.Add($"Color Value: {ColorValues[lineIndex]:F2}");
+                double colorValue = ColorValues[lineIndex];
+                string formattedColorValue = colorValue.ToString($"F{TooltipNumberPrecision}");
+                string colorValueText;
+                try
+                {
+                    colorValueText = string.Format(TooltipColorValueFormat, formattedColorValue);
+                }
+                catch (FormatException)
+                {
+                    // フォーマット文字列が無効な場合はデフォルトを使用
+                    colorValueText = formattedColorValue;
+                }
+                string fullColorText = $"{TooltipColorValueLabel}: {colorValueText}";
+                tooltipLines.Add(fullColorText);
             }
 
             return string.Join("\n", tooltipLines);

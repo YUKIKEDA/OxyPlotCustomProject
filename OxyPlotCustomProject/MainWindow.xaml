@@ -16,15 +16,21 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         
-        <!--  Button to open Parallel Coordinates Plot  -->
-        <Button
-            Grid.Row="0"
-            Margin="10"
-            Padding="10,5"
-            HorizontalAlignment="Center"
-            Click="OpenParallelCoordinatesPlot_Click"
-            Content="Open Parallel Coordinates Plot"
-            FontSize="14" />
+        <!--  Buttons to open different windows  -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="10">
+            <Button
+                Margin="5"
+                Padding="10,5"
+                Click="OpenParallelCoordinatesPlot_Click"
+                Content="並列座標プロット"
+                FontSize="14" />
+            <Button
+                Margin="5"
+                Padding="10,5"
+                Click="OpenTooltipCustomizationDemo_Click"
+                Content="ツールチップカスタマイズデモ"
+                FontSize="14" />
+        </StackPanel>
         
         <!--  PlotView bound to the ViewModel's PlotModel  -->
         <oxy:PlotView Grid.Row="1" Model="{Binding PlotModel}" />

@@ -1,0 +1,122 @@
+﻿<Window x:Class="OxyPlotCustomProject.TooltipCustomizationDemoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:oxy="http://oxyplot.org/wpf"
+        xmlns:i="http://schemas.microsoft.com/xaml/behaviors"
+        xmlns:local="clr-namespace:OxyPlotCustomProject"
+        Title="ツールチップカスタマイズデモ" Height="800" Width="1200"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="300"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        
+        <!-- 左側：カスタマイズ設定パネル -->
+        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="10">
+            <StackPanel>
+                <GroupBox Header="ツールチップカスタマイズ設定" Margin="0,0,0,10">
+                    <StackPanel Margin="10">
+                        
+                        <!-- カスタマイズ方法の選択 -->
+                        <Label Content="カスタマイズ方法:" FontWeight="Bold" Margin="0,0,0,5"/>
+                        <ComboBox x:Name="CustomizationMethodComboBox" 
+                                  SelectionChanged="CustomizationMethodComboBox_SelectionChanged"
+                                  Margin="0,0,0,10">
+                            <ComboBoxItem Content="デフォルト" Tag="Default"/>
+                            <ComboBoxItem Content="フォーマット文字列" Tag="Format"/>
+                            <ComboBoxItem Content="カスタム生成器（基本）" Tag="CustomBasic"/>
+                            <ComboBoxItem Content="カスタム生成器（高度）" Tag="CustomAdvanced"/>
+                            <ComboBoxItem Content="条件付きツールチップ" Tag="Conditional"/>
+                            <ComboBoxItem Content="多言語対応" Tag="MultiLanguage"/>
+                        </ComboBox>
+
+                        <!-- フォーマット文字列設定 -->
+                        <GroupBox x:Name="FormatSettingsGroupBox" Header="フォーマット設定" 
+                                  Visibility="Collapsed" Margin="0,0,0,10">
+                            <StackPanel Margin="10">
+                                <Label Content="ヘッダーフォーマット:"/>
+                                <TextBox x:Name="HeaderFormatTextBox" 
+                                         TextChanged="FormatTextBox_TextChanged" Margin="0,0,0,5"/>
+                                
+                                <Label Content="次元値フォーマット:"/>
+                                <TextBox x:Name="DimensionFormatTextBox" 
+                                         TextChanged="FormatTextBox_TextChanged" Margin="0,0,0,5"/>
+                                
+                                <Label Content="カラー値ラベル:"/>
+                                <TextBox x:Name="ColorValueLabelTextBox" Text="Color Value" 
+                                         TextChanged="FormatTextBox_TextChanged" Margin="0,0,0,5"/>
+                                
+                                <Label Content="数値精度:"/>
+                                <Slider x:Name="NumberPrecisionSlider" Minimum="0" Maximum="5" 
+                                        Value="2" ValueChanged="NumberPrecisionSlider_ValueChanged" 
+                                        TickPlacement="BottomRight" TickFrequency="1" IsSnapToTickEnabled="True"/>
+                                <TextBlock x:Name="NumberPrecisionTextBlock" Text="2桁" HorizontalAlignment="Center"/>
+                                
+                                <CheckBox x:Name="ShowColorValueCheckBox" Content="カラー値を表示" 
+                                          IsChecked="True" Checked="ShowColorValueCheckBox_Changed" 
+                                          Unchecked="ShowColorValueCheckBox_Changed" Margin="0,5,0,0"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <!-- 多言語設定 -->
+                        <GroupBox x:Name="LanguageSettingsGroupBox" Header="言語設定" 
+                                  Visibility="Collapsed" Margin="0,0,0,10">
+                            <StackPanel Margin="10">
+                                <Label Content="言語:"/>
+                                <ComboBox x:Name="LanguageComboBox" 
+                                          SelectionChanged="LanguageComboBox_SelectionChanged">
+                                    <ComboBoxItem Content="English" Tag="en"/>
+                                    <ComboBoxItem Content="日本語" Tag="ja" IsSelected="True"/>
+                                    <ComboBoxItem Content="Français" Tag="fr"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <!-- プレビュー -->
+                        <GroupBox Header="ツールチッププレビュー" Margin="0,10,0,0">
+                            <ScrollViewer Height="150" VerticalScrollBarVisibility="Auto">
+                                <TextBlock x:Name="TooltipPreviewTextBlock" 
+                                           Text="ツールチップのプレビューがここに表示されます"
+                                           TextWrapping="Wrap" 
+                                           FontFamily="Consolas" 
+                                           FontSize="10"
+                                           Margin="10"/>
+                            </ScrollViewer>
+                        </GroupBox>
+
+                        <!-- 操作ボタン -->
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="リセット" Click="ResetButton_Click" Margin="0,0,5,0"/>
+                            <Button Content="サンプルデータ更新" Click="UpdateSampleDataButton_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- データ情報 -->
+                <GroupBox Header="データ情報" Margin="0,10,0,0">
+                    <StackPanel Margin="10">
+                        <TextBlock x:Name="DataInfoTextBlock" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 右側：プロット表示 -->
+        <Grid Grid.Column="1" Margin="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            
+            <TextBlock Grid.Row="0" Text="並列座標プロット - 線をクリックしてツールチップを確認してください" 
+                       FontWeight="Bold" Margin="0,0,0,10"/>
+            
+            <oxy:PlotView Grid.Row="1" x:Name="PlotView" Model="{Binding PlotModel}">
+                <i:Interaction.Behaviors>
+                    <local:PlotViewMouseBehavior MouseDownCommand="{Binding MouseDownCommand}"/>
+                </i:Interaction.Behaviors>
+            </oxy:PlotView>
+        </Grid>
+    </Grid>
+</Window>

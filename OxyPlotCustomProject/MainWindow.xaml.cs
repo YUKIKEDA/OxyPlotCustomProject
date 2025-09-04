@@ -18,5 +18,11 @@ namespace OxyPlotCustomProject
             var parallelCoordinatesWindow = new ParallelCoordinatesWindow();
             parallelCoordinatesWindow.Show();
         }
+
+        private void OpenTooltipCustomizationDemo_Click(object sender, RoutedEventArgs e)
+        {
+            var tooltipDemoWindow = new TooltipCustomizationDemoWindow();
+            tooltipDemoWindow.Show();
+        }
     }
 }
