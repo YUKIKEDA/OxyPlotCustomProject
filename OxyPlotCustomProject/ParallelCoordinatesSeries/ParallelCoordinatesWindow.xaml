@@ -16,6 +16,8 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -28,132 +30,191 @@
             FontWeight="Bold"
             Text="Parallel Coordinates Plot - Iris Dataset Sample" />
 
-        <!--  コントロール部分  -->
-        <Grid Grid.Row="1" Margin="10,5">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
+        <!--  操作説明とリセットボタン  -->
+        <StackPanel
+            Grid.Row="1"
+            Margin="10,5"
+            HorizontalAlignment="Center"
+            Orientation="Horizontal">
 
-            <!--  操作説明とリセットボタン  -->
-            <StackPanel
-                Grid.Row="0"
-                HorizontalAlignment="Center"
-                Orientation="Horizontal">
+            <TextBlock
+                Margin="0,0,20,0"
+                VerticalAlignment="Center"
+                FontSize="11"
+                Foreground="Gray"
+                Text="Instructions: Hover to highlight, click to select/deselect lines" />
 
-                <TextBlock
-                    Margin="0,0,20,0"
-                    VerticalAlignment="Center"
-                    FontSize="11"
-                    Foreground="Gray"
-                    Text="Instructions: Hover to highlight, click to select/deselect lines" />
+            <Button
+                x:Name="resetButton"
+                Padding="15,8"
+                Background="LightCoral"
+                BorderBrush="DarkRed"
+                BorderThickness="1"
+                Command="{Binding ResetCommand}"
+                Content="Reset Selection"
+                Cursor="Hand"
+                FontWeight="Bold"
+                Foreground="White">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="IndianRed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
 
-                <Button
-                    x:Name="resetButton"
-                    Padding="15,8"
-                    Background="LightCoral"
-                    BorderBrush="DarkRed"
-                    BorderThickness="1"
-                    Command="{Binding ResetCommand}"
-                    Content="Reset Selection"
-                    Cursor="Hand"
-                    FontWeight="Bold"
-                    Foreground="White">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Style.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="IndianRed" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-            </StackPanel>
+        <!--  ツールチップカスタマイズ用ボタン  -->
+        <StackPanel
+            Grid.Row="2"
+            Margin="10,5"
+            HorizontalAlignment="Center"
+            Orientation="Horizontal">
 
-            <!--  ツールチップカスタマイズ用ボタン  -->
-            <StackPanel
-                Grid.Row="1"
-                Margin="0,10,0,0"
-                HorizontalAlignment="Center"
-                Orientation="Horizontal">
+            <TextBlock
+                Margin="0,0,15,0"
+                VerticalAlignment="Center"
+                FontSize="12"
+                FontWeight="Bold"
+                Text="Tooltip Customization:" />
 
-                <TextBlock
-                    Margin="0,0,15,0"
-                    VerticalAlignment="Center"
-                    FontSize="12"
-                    FontWeight="Bold"
-                    Text="Tooltip Customization:" />
+            <Button
+                Margin="5,0"
+                Padding="10,6"
+                Background="LightBlue"
+                BorderBrush="DarkBlue"
+                BorderThickness="1"
+                Command="{Binding UseDefaultTooltipCommand}"
+                Content="Default Tooltip"
+                Cursor="Hand"
+                Foreground="DarkBlue">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="SkyBlue" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
 
-                <Button
-                    Margin="5,0"
-                    Padding="10,6"
-                    Background="LightBlue"
-                    BorderBrush="DarkBlue"
-                    BorderThickness="1"
-                    Command="{Binding UseDefaultTooltipCommand}"
-                    Content="Default Tooltip"
-                    Cursor="Hand"
-                    Foreground="DarkBlue">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Style.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="SkyBlue" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
+            <Button
+                Margin="5,0"
+                Padding="10,6"
+                Background="LightGreen"
+                BorderBrush="DarkGreen"
+                BorderThickness="1"
+                Command="{Binding UseCustomTooltipCommand}"
+                Content="Custom Tooltip (Japanese)"
+                Cursor="Hand"
+                Foreground="DarkGreen">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="MediumSpringGreen" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
 
-                <Button
-                    Margin="5,0"
-                    Padding="10,6"
-                    Background="LightGreen"
-                    BorderBrush="DarkGreen"
-                    BorderThickness="1"
-                    Command="{Binding UseCustomTooltipCommand}"
-                    Content="Custom Tooltip (Japanese)"
-                    Cursor="Hand"
-                    Foreground="DarkGreen">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Style.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="MediumSpringGreen" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
+            <Button
+                Margin="5,0"
+                Padding="10,6"
+                Background="Gold"
+                BorderBrush="DarkOrange"
+                BorderThickness="1"
+                Command="{Binding ChangeTooltipStyleCommand}"
+                Content="Change Style (Dark)"
+                Cursor="Hand"
+                Foreground="DarkOrange">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="Orange" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+        </StackPanel>
 
-                <Button
-                    Margin="5,0"
-                    Padding="10,6"
-                    Background="Gold"
-                    BorderBrush="DarkOrange"
-                    BorderThickness="1"
-                    Command="{Binding ChangeTooltipStyleCommand}"
-                    Content="Change Style (Dark)"
-                    Cursor="Hand"
-                    Foreground="DarkOrange">
-                    <Button.Style>
-                        <Style TargetType="Button">
-                            <Style.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter Property="Background" Value="Orange" />
-                                </Trigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Button.Style>
-                </Button>
-            </StackPanel>
-        </Grid>
+        <!--  点追加モード用のコントロール  -->
+        <StackPanel
+            Grid.Row="3"
+            Margin="10,5"
+            HorizontalAlignment="Center"
+            Orientation="Horizontal">
+
+            <TextBlock
+                Margin="0,0,15,0"
+                VerticalAlignment="Center"
+                FontSize="12"
+                FontWeight="Bold"
+                Text="Point Addition Mode:" />
+
+            <Button
+                Margin="5,0"
+                Padding="10,6"
+                Background="LightCoral"
+                BorderBrush="DarkRed"
+                BorderThickness="1"
+                Command="{Binding TogglePointAdditionModeCommand}"
+                Content="{Binding PointAdditionModeText}"
+                Cursor="Hand"
+                Foreground="DarkRed">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="IndianRed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+
+            <Button
+                Margin="5,0"
+                Padding="10,6"
+                Background="LightYellow"
+                BorderBrush="DarkGoldenrod"
+                BorderThickness="1"
+                Command="{Binding ClearAddedPointsCommand}"
+                Content="Clear Added Point"
+                Cursor="Hand"
+                Foreground="DarkGoldenrod">
+                <Button.Style>
+                    <Style TargetType="Button">
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="Yellow" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
+
+
+            <TextBlock
+                Margin="15,0,0,0"
+                VerticalAlignment="Center"
+                FontSize="11"
+                FontWeight="Bold"
+                Foreground="DarkBlue"
+                Text="{Binding PointAdditionStatusText}" />
+        </StackPanel>
 
         <!--  PlotView  -->
         <oxy:PlotView
             x:Name="plotView"
-            Grid.Row="2"
+            Grid.Row="4"
             Margin="10"
             Model="{Binding PlotModel}">
             <i:Interaction.Behaviors>

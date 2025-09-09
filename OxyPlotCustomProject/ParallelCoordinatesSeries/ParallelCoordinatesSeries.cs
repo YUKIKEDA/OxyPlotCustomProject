@@ -23,6 +23,11 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         private const double LineSegmentEpsilon = 1e-10;
         
         /// <summary>
+        /// 点追加モードのバッキングフィールド
+        /// </summary>
+        private bool _isPointAdditionMode;
+        
+        /// <summary>
         /// 次元（軸）のリスト - 各軸に値の配列を持つ
         /// </summary>
         public List<ParallelDimension> Dimensions { get; set; }
@@ -193,6 +198,67 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         public TooltipStyle TooltipStyle { get; set; }
 
         /// <summary>
+        /// 点追加モードが有効かどうか
+        /// </summary>
+        public bool IsPointAdditionMode 
+        { 
+            get => _isPointAdditionMode;
+            set
+            {
+                if (_isPointAdditionMode != value)
+                {
+                    _isPointAdditionMode = value;
+                    if (!value)
+                    {
+                        CurrentPoint = null;
+                    }
+                    PlotModel?.InvalidatePlot(false);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 追加された点（各軸の値の配列、nullの場合は未設定）
+        /// </summary>
+        public double[]? AddedPoint { get; set; }
+
+        /// <summary>
+        /// 現在追加中の点の値（各軸の値の配列、nullの場合は未設定）
+        /// </summary>
+        public double[]? CurrentPoint { get; set; }
+
+        /// <summary>
+        /// 追加された点の色
+        /// </summary>
+        public OxyColor AddedPointColor { get; set; }
+
+        /// <summary>
+        /// 追加された点の太さ
+        /// </summary>
+        public double AddedPointThickness { get; set; }
+
+        /// <summary>
+        /// 追加された点の透明度
+        /// </summary>
+        public double AddedPointOpacity { get; set; }
+
+        /// <summary>
+        /// 追加された点のマーカーサイズ
+        /// </summary>
+        public double AddedPointMarkerSize { get; set; }
+
+        /// <summary>
+        /// 追加された点のマーカータイプ
+        /// </summary>
+        public MarkerType AddedPointMarkerType { get; set; }
+
+
+        /// <summary>
+        /// 追加された点が選択されているかどうか
+        /// </summary>
+        public bool IsAddedPointSelected { get; set; }
+
+        /// <summary>
         /// ParallelCoordinatesSeriesの新しいインスタンスを初期化します
         /// </summary>
         public ParallelCoordinatesSeries()
@@ -235,6 +301,17 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             
             // ツールチップのデフォルト値
             TooltipStyle = new TooltipStyle();
+            
+            // 点追加モードのデフォルト値
+            IsPointAdditionMode = false;
+            AddedPoint = null;
+            CurrentPoint = null;
+            AddedPointColor = OxyColors.Red;
+            AddedPointThickness = 3.0;
+            AddedPointOpacity = 1.0;
+            AddedPointMarkerSize = 8.0;
+            AddedPointMarkerType = MarkerType.Circle;
+            IsAddedPointSelected = false;
         }
 
         /// <summary>
@@ -253,6 +330,15 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
 
             // データ線の描画
             RenderDataLines(rc);
+
+            // 追加された点の描画
+            RenderAddedPoint(rc);
+
+            // 現在追加中の点の描画
+            RenderCurrentPoint(rc);
+
+            // 追加された点の値表示
+            RenderAddedPointValues(rc);
 
             // 固定ツールチップの描画
             RenderFixedTooltip(rc);
@@ -616,6 +702,280 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         }
 
         /// <summary>
+        /// 追加された点を描画します
+        /// </summary>
+        /// <param name="rc">レンダリングコンテキスト</param>
+        private void RenderAddedPoint(IRenderContext rc)
+        {
+            if (AddedPoint == null)
+            {
+                return;
+            }
+
+            double availableHeight = PlotModel.PlotArea.Height - 2 * PlotAreaMargin;
+            double plotBottom = PlotModel.PlotArea.Bottom - PlotAreaMargin;
+            double availableWidth = PlotModel.PlotArea.Width - 2 * HorizontalMargin;
+
+            var screenPoints = new List<ScreenPoint>();
+
+            // 各次元の値を取得してスクリーン座標に変換
+            for (int dimIndex = 0; dimIndex < Math.Min(Dimensions.Count, AddedPoint.Length); dimIndex++)
+            {
+                var dimension = Dimensions[dimIndex];
+                double value = AddedPoint[dimIndex];
+                double normalizedValue = (value - dimension.Range[0]) / (dimension.Range[1] - dimension.Range[0]);
+                
+                double y = plotBottom - normalizedValue * availableHeight;
+                double x = PlotModel.PlotArea.Left + HorizontalMargin + availableWidth * dimIndex / (Dimensions.Count - 1);
+
+                screenPoints.Add(new ScreenPoint(x, y));
+            }
+
+            // 線分として描画（すべての軸が設定されている場合は実線、そうでなければ破線）
+            if (screenPoints.Count > 1)
+            {
+                // すべての軸の値が設定されているかチェック（NaNでない値がすべて設定されているか）
+                bool allAxesSet = true;
+                for (int i = 0; i < AddedPoint.Length; i++)
+                {
+                    if (double.IsNaN(AddedPoint[i]))
+                    {
+                        allAxesSet = false;
+                        break;
+                    }
+                }
+
+                for (int i = 0; i < screenPoints.Count - 1; i++)
+                {
+                    if (allAxesSet)
+                    {
+                        // すべての軸が設定されている場合は実線で描画
+                        rc.DrawLine(
+                            new[] 
+                            { 
+                                screenPoints[i], 
+                                screenPoints[i + 1] 
+                            }, 
+                            AddedPointColor, 
+                            AddedPointThickness, 
+                            EdgeRenderingMode.Automatic
+                        );
+                    }
+                    else
+                    {
+                        // まだ設定されていない軸がある場合は破線で描画
+                        DrawDashedLine(rc, screenPoints[i], screenPoints[i + 1], AddedPointColor, AddedPointThickness);
+                    }
+                }
+            }
+
+            // マーカーを描画
+            foreach (var screenPoint in screenPoints)
+            {
+                // 選択された点の場合は強調表示
+                var markerColor = IsAddedPointSelected ? OxyColors.Orange : AddedPointColor;
+                var markerSize = IsAddedPointSelected ? AddedPointMarkerSize * 1.5 : AddedPointMarkerSize;
+                var strokeThickness = IsAddedPointSelected ? 2.0 : 1.0;
+
+                rc.DrawMarker(
+                    screenPoint,
+                    AddedPointMarkerType,
+                    null, // outline
+                    markerSize,
+                    markerColor, // fill
+                    markerColor, // stroke
+                    strokeThickness, // stroke thickness
+                    EdgeRenderingMode.Automatic
+                );
+            }
+        }
+
+        /// <summary>
+        /// 現在追加中の点を描画します
+        /// </summary>
+        /// <param name="rc">レンダリングコンテキスト</param>
+        private void RenderCurrentPoint(IRenderContext rc)
+        {
+            if (CurrentPoint == null || !IsPointAdditionMode)
+            {
+                return;
+            }
+
+            double availableHeight = PlotModel.PlotArea.Height - 2 * PlotAreaMargin;
+            double plotBottom = PlotModel.PlotArea.Bottom - PlotAreaMargin;
+            double availableWidth = PlotModel.PlotArea.Width - 2 * HorizontalMargin;
+
+            var screenPoints = new List<ScreenPoint>();
+
+            // 各次元の値を取得してスクリーン座標に変換（NaNでない値のみ）
+            for (int dimIndex = 0; dimIndex < Math.Min(Dimensions.Count, CurrentPoint.Length); dimIndex++)
+            {
+                double value = CurrentPoint[dimIndex];
+                
+                // NaNでない値のみを描画
+                if (!double.IsNaN(value))
+                {
+                    var dimension = Dimensions[dimIndex];
+                    double normalizedValue = (value - dimension.Range[0]) / (dimension.Range[1] - dimension.Range[0]);
+                    
+                    double y = plotBottom - normalizedValue * availableHeight;
+                    double x = PlotModel.PlotArea.Left + HorizontalMargin + availableWidth * dimIndex / (Dimensions.Count - 1);
+
+                    screenPoints.Add(new ScreenPoint(x, y));
+                }
+            }
+
+            // 点を描画（破線で表示）- 2つ以上の点がある場合のみ
+            if (screenPoints.Count > 1)
+            {
+                for (int i = 0; i < screenPoints.Count - 1; i++)
+                {
+                    // 破線パターンで描画
+                    DrawDashedLine(rc, screenPoints[i], screenPoints[i + 1], AddedPointColor, AddedPointThickness);
+                }
+            }
+
+            // 現在の点のマーカーを描画（半透明）
+            var currentPointColor = OxyColor.FromArgb((byte)(AddedPointOpacity * 128), AddedPointColor.R, AddedPointColor.G, AddedPointColor.B);
+            foreach (var screenPoint in screenPoints)
+            {
+                rc.DrawMarker(
+                    screenPoint,
+                    AddedPointMarkerType,
+                    null, // outline
+                    AddedPointMarkerSize,
+                    currentPointColor, // fill
+                    currentPointColor, // stroke
+                    1.0, // stroke thickness
+                    EdgeRenderingMode.Automatic
+                );
+            }
+        }
+
+        /// <summary>
+        /// 破線を描画します
+        /// </summary>
+        /// <param name="rc">レンダリングコンテキスト</param>
+        /// <param name="start">開始点</param>
+        /// <param name="end">終了点</param>
+        /// <param name="color">色</param>
+        /// <param name="thickness">太さ</param>
+        private void DrawDashedLine(IRenderContext rc, ScreenPoint start, ScreenPoint end, OxyColor color, double thickness)
+        {
+            const double dashLength = 5.0;
+            const double gapLength = 3.0;
+            
+            double dx = end.X - start.X;
+            double dy = end.Y - start.Y;
+            double length = Math.Sqrt(dx * dx + dy * dy);
+            
+            if (length < 1e-10)
+            {
+                return;
+            }
+            
+            double unitX = dx / length;
+            double unitY = dy / length;
+            
+            double currentLength = 0;
+            bool isDrawing = true;
+            
+            while (currentLength < length)
+            {
+                double segmentLength = isDrawing ? dashLength : gapLength;
+                double nextLength = Math.Min(currentLength + segmentLength, length);
+                
+                if (isDrawing)
+                {
+                    var segmentStart = new ScreenPoint(
+                        start.X + currentLength * unitX,
+                        start.Y + currentLength * unitY
+                    );
+                    var segmentEnd = new ScreenPoint(
+                        start.X + nextLength * unitX,
+                        start.Y + nextLength * unitY
+                    );
+                    
+                    rc.DrawLine(
+                        new[] { segmentStart, segmentEnd },
+                        color,
+                        thickness,
+                        EdgeRenderingMode.Automatic
+                    );
+                }
+                
+                currentLength = nextLength;
+                isDrawing = !isDrawing;
+            }
+        }
+
+        /// <summary>
+        /// 追加された点の値をマーカーの横に表示します
+        /// </summary>
+        /// <param name="rc">レンダリングコンテキスト</param>
+        private void RenderAddedPointValues(IRenderContext rc)
+        {
+            if (AddedPoint == null)
+            {
+                return;
+            }
+
+            double availableHeight = PlotModel.PlotArea.Height - 2 * PlotAreaMargin;
+            double plotBottom = PlotModel.PlotArea.Bottom - PlotAreaMargin;
+            double availableWidth = PlotModel.PlotArea.Width - 2 * HorizontalMargin;
+
+            // 各軸の位置で値を表示
+            for (int dimIndex = 0; dimIndex < Math.Min(Dimensions.Count, AddedPoint.Length); dimIndex++)
+            {
+                var dimension = Dimensions[dimIndex];
+                double value = AddedPoint[dimIndex];
+                double normalizedValue = (value - dimension.Range[0]) / (dimension.Range[1] - dimension.Range[0]);
+                
+                double y = plotBottom - normalizedValue * availableHeight;
+                double x = PlotModel.PlotArea.Left + HorizontalMargin + availableWidth * dimIndex / (Dimensions.Count - 1);
+
+                // 値のテキストを描画（マーカーの右側）
+                var textPosition = new ScreenPoint(x + AddedPointMarkerSize + 5, y);
+                var valueText = $"{value:F2}";
+                
+                // 選択された点かどうかで色を変更
+                var textColor = IsAddedPointSelected ? OxyColors.Orange : OxyColors.Red;
+                var borderColor = IsAddedPointSelected ? OxyColors.Orange : OxyColors.Red;
+                
+                // 背景を描画
+                var textSize = rc.MeasureText(valueText, FontFamily, AxisLabelFontSize, FontWeights.Bold);
+                var backgroundRect = new OxyRect(
+                    textPosition.X - 2, 
+                    textPosition.Y - textSize.Height / 2 - 2, 
+                    textSize.Width + 4, 
+                    textSize.Height + 4
+                );
+                
+                rc.DrawRectangle(
+                    backgroundRect,
+                    OxyColor.FromArgb(240, 255, 255, 255), // 薄い背景
+                    borderColor, // 枠線の色
+                    1.0,
+                    EdgeRenderingMode.Automatic
+                );
+
+                // テキストを描画
+                rc.DrawText(
+                    textPosition,
+                    valueText,
+                    textColor, // テキストの色
+                    FontFamily,
+                    AxisLabelFontSize,
+                    FontWeights.Bold,
+                    0,
+                    HorizontalAlignment.Left,
+                    VerticalAlignment.Middle
+                );
+            }
+        }
+
+
+        /// <summary>
         /// 固定ツールチップを描画します
         /// </summary>
         /// <param name="rc">レンダリングコンテキスト</param>
@@ -893,6 +1253,22 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         /// <param name="point">クリックされたスクリーン座標</param>
         public void HandleMouseDown(ScreenPoint point)
         {
+            // 点追加モードの場合
+            if (IsPointAdditionMode)
+            {
+                HandlePointAdditionClick(point);
+                return;
+            }
+
+            // 追加された点のマーカーをクリックしたかチェック
+            if (FindClickedAddedPoint(point))
+            {
+                // 追加された点をクリックした場合、選択状態を切り替え
+                IsAddedPointSelected = !IsAddedPointSelected;
+                PlotModel?.InvalidatePlot(false);
+                return;
+            }
+
             var lineIndex = FindNearestLineIndex(point);
             if (lineIndex >= 0)
             {
@@ -988,6 +1364,136 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
 
             return string.Join("\n", tooltipLines);
         }
+
+        /// <summary>
+        /// 点追加モードでのクリック処理を行います
+        /// </summary>
+        /// <param name="point">クリックされたスクリーン座標</param>
+        private void HandlePointAdditionClick(ScreenPoint point)
+        {
+            // 軸上のクリック位置を検出
+            var axisClick = FindNearestAxisClick(point);
+            if (axisClick.HasValue)
+            {
+                var (axisIndex, value) = axisClick.Value;
+                
+                // 追加された点が存在しない場合は新規作成
+                if (AddedPoint == null)
+                {
+                    AddedPoint = new double[Dimensions.Count];
+                    // 初期値は未設定状態（NaN）で初期化
+                    for (int i = 0; i < Dimensions.Count; i++)
+                    {
+                        AddedPoint[i] = double.NaN;
+                    }
+                }
+                
+                // クリックされた軸の値を更新
+                AddedPoint[axisIndex] = value;
+                
+                PlotModel?.InvalidatePlot(false);
+            }
+        }
+
+        /// <summary>
+        /// クリックされた追加点を検出します
+        /// </summary>
+        /// <param name="point">クリックされたスクリーン座標</param>
+        /// <returns>クリックされた場合はtrue、そうでなければfalse</returns>
+        private bool FindClickedAddedPoint(ScreenPoint point)
+        {
+            if (AddedPoint == null)
+            {
+                return false;
+            }
+
+            double availableHeight = PlotModel.PlotArea.Height - 2 * PlotAreaMargin;
+            double plotBottom = PlotModel.PlotArea.Bottom - PlotAreaMargin;
+            double availableWidth = PlotModel.PlotArea.Width - 2 * HorizontalMargin;
+
+            // 各軸の位置でマーカーとの距離をチェック
+            for (int dimIndex = 0; dimIndex < Math.Min(Dimensions.Count, AddedPoint.Length); dimIndex++)
+            {
+                var dimension = Dimensions[dimIndex];
+                double value = AddedPoint[dimIndex];
+                double normalizedValue = (value - dimension.Range[0]) / (dimension.Range[1] - dimension.Range[0]);
+                
+                double y = plotBottom - normalizedValue * availableHeight;
+                double x = PlotModel.PlotArea.Left + HorizontalMargin + availableWidth * dimIndex / (Dimensions.Count - 1);
+
+                var markerPoint = new ScreenPoint(x, y);
+                double distance = Math.Sqrt(Math.Pow(point.X - markerPoint.X, 2) + Math.Pow(point.Y - markerPoint.Y, 2));
+                
+                // マーカーのサイズを考慮したクリック判定
+                if (distance <= AddedPointMarkerSize + 5) // マーカーサイズ + 余裕
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 指定した点に最も近い軸上のクリック位置を検出します
+        /// </summary>
+        /// <param name="point">スクリーン座標の点</param>
+        /// <returns>軸のインデックスと値のタプル（見つからない場合はnull）</returns>
+        private (int axisIndex, double value)? FindNearestAxisClick(ScreenPoint point)
+        {
+            if (Dimensions == null || Dimensions.Count == 0)
+            {
+                return null;
+            }
+
+            double availableHeight = PlotModel.PlotArea.Height - 2 * PlotAreaMargin;
+            double plotBottom = PlotModel.PlotArea.Bottom - PlotAreaMargin;
+            double availableWidth = PlotModel.PlotArea.Width - 2 * HorizontalMargin;
+
+            double minDistance = double.MaxValue;
+            int nearestAxisIndex = -1;
+            double nearestValue = 0;
+
+            for (int axisIndex = 0; axisIndex < Dimensions.Count; axisIndex++)
+            {
+                var dimension = Dimensions[axisIndex];
+                double axisX = PlotModel.PlotArea.Left + HorizontalMargin + availableWidth * axisIndex / (Dimensions.Count - 1);
+                
+                // 軸のX座標からの距離をチェック
+                double distanceToAxis = Math.Abs(point.X - axisX);
+                
+                if (distanceToAxis < MouseSensitivity && distanceToAxis < minDistance)
+                {
+                    // Y座標から値を逆算
+                    double normalizedY = (plotBottom - point.Y) / availableHeight;
+                    double value = dimension.Range[0] + normalizedY * (dimension.Range[1] - dimension.Range[0]);
+                    
+                    // 値が範囲内かチェック
+                    if (value >= dimension.Range[0] && value <= dimension.Range[1])
+                    {
+                        minDistance = distanceToAxis;
+                        nearestAxisIndex = axisIndex;
+                        nearestValue = value;
+                    }
+                }
+            }
+
+            return nearestAxisIndex >= 0 ? (nearestAxisIndex, nearestValue) : null;
+        }
+
+
+
+        /// <summary>
+        /// 追加された点をクリアします
+        /// </summary>
+        public void ClearAddedPoints()
+        {
+            AddedPoint = null;
+            CurrentPoint = null;
+            IsAddedPointSelected = false;
+            PlotModel?.InvalidatePlot(false);
+        }
+
 
         /// <summary>
         /// ハイライトと選択状態をリセットします
@@ -1140,6 +1646,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             Color = color;
         }
     }
+
 
     /// <summary>
     /// ツールチップの外観スタイルを定義するクラス

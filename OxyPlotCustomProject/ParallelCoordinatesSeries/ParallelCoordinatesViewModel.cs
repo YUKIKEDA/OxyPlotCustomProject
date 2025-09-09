@@ -17,9 +17,59 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         public ICommand UseCustomTooltipCommand { get; }
         public ICommand ChangeTooltipStyleCommand { get; }
         
+        // 点追加モード用のコマンド
+        public ICommand TogglePointAdditionModeCommand { get; }
+        public ICommand ClearAddedPointsCommand { get; }
+        
         public event PropertyChangedEventHandler? PropertyChanged;
         
         private ParallelCoordinatesSeries? _currentSeries;
+        private bool _isPointAdditionMode;
+        private bool _hasAddedPoint;
+
+        /// <summary>
+        /// 点追加モードが有効かどうか
+        /// </summary>
+        public bool IsPointAdditionMode
+        {
+            get => _isPointAdditionMode;
+            set
+            {
+                if (_isPointAdditionMode != value)
+                {
+                    _isPointAdditionMode = value;
+                    OnPropertyChanged(nameof(IsPointAdditionMode));
+                    OnPropertyChanged(nameof(PointAdditionModeText));
+                }
+            }
+        }
+
+        /// <summary>
+        /// 追加された点が存在するかどうか
+        /// </summary>
+        public bool HasAddedPoint
+        {
+            get => _hasAddedPoint;
+            set
+            {
+                if (_hasAddedPoint != value)
+                {
+                    _hasAddedPoint = value;
+                    OnPropertyChanged(nameof(HasAddedPoint));
+                    OnPropertyChanged(nameof(PointAdditionStatusText));
+                }
+            }
+        }
+
+        /// <summary>
+        /// 点追加モードのテキスト
+        /// </summary>
+        public string PointAdditionModeText => IsPointAdditionMode ? "点追加モード: 有効" : "点追加モード: 無効";
+
+        /// <summary>
+        /// 点追加の状態テキスト
+        /// </summary>
+        public string PointAdditionStatusText => HasAddedPoint ? "追加された点: 1個" : "追加された点: 0個";
 
         public ParallelCoordinatesViewModel()
         {
@@ -34,6 +84,10 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             UseDefaultTooltipCommand = new RelayCommand(UseDefaultTooltip);
             UseCustomTooltipCommand = new RelayCommand(UseCustomTooltip);
             ChangeTooltipStyleCommand = new RelayCommand(ChangeTooltipStyle);
+            
+            // 点追加モード用コマンドを初期化
+            TogglePointAdditionModeCommand = new RelayCommand(TogglePointAdditionMode);
+            ClearAddedPointsCommand = new RelayCommand(ClearAddedPoints);
 
             CreateSampleData();
         }
@@ -147,7 +201,15 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             var parallelSeries = PlotModel.Series.OfType<ParallelCoordinatesSeries>().FirstOrDefault();
             if (parallelSeries != null)
             {
+                bool hadPoint = parallelSeries.AddedPoint != null;
                 parallelSeries.HandleMouseDown(screenPoint);
+                
+                // 点の状態が変更された場合は更新
+                bool hasPoint = parallelSeries.AddedPoint != null;
+                if (hadPoint != hasPoint)
+                {
+                    HasAddedPoint = hasPoint;
+                }
             }
         }
 
@@ -235,6 +297,34 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
                 PlotModel.InvalidatePlot(false);
             }
         }
+
+        /// <summary>
+        /// 点追加モードを切り替えます
+        /// </summary>
+        private void TogglePointAdditionMode()
+        {
+            if (_currentSeries != null)
+            {
+                IsPointAdditionMode = !IsPointAdditionMode;
+                _currentSeries.IsPointAdditionMode = IsPointAdditionMode;
+                
+                // 追加された点の状態を更新
+                HasAddedPoint = _currentSeries.AddedPoint != null;
+            }
+        }
+
+        /// <summary>
+        /// 追加された点をクリアします
+        /// </summary>
+        private void ClearAddedPoints()
+        {
+            if (_currentSeries != null)
+            {
+                _currentSeries.ClearAddedPoints();
+                HasAddedPoint = false;
+            }
+        }
+
 
         protected virtual void OnPropertyChanged(string propertyName)
         {
