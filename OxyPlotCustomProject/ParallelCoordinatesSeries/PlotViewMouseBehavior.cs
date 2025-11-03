@@ -16,6 +16,9 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         public static readonly DependencyProperty MouseDownCommandProperty =
             DependencyProperty.Register(nameof(MouseDownCommand), typeof(ICommand), typeof(PlotViewMouseBehavior));
 
+        public static readonly DependencyProperty MouseUpCommandProperty =
+            DependencyProperty.Register(nameof(MouseUpCommand), typeof(ICommand), typeof(PlotViewMouseBehavior));
+
         public ICommand MouseMoveCommand
         {
             get { return (ICommand)GetValue(MouseMoveCommandProperty); }
@@ -28,11 +31,18 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             set { SetValue(MouseDownCommandProperty, value); }
         }
 
+        public ICommand MouseUpCommand
+        {
+            get { return (ICommand)GetValue(MouseUpCommandProperty); }
+            set { SetValue(MouseUpCommandProperty, value); }
+        }
+
         protected override void OnAttached()
         {
             base.OnAttached();
             AssociatedObject.MouseMove += OnMouseMove;
             AssociatedObject.MouseLeftButtonDown += OnMouseLeftButtonDown;
+            AssociatedObject.MouseLeftButtonUp += OnMouseLeftButtonUp;
         }
 
         protected override void OnDetaching()
@@ -40,6 +50,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             base.OnDetaching();
             AssociatedObject.MouseMove -= OnMouseMove;
             AssociatedObject.MouseLeftButtonDown -= OnMouseLeftButtonDown;
+            AssociatedObject.MouseLeftButtonUp -= OnMouseLeftButtonUp;
         }
 
         private void OnMouseMove(object sender, MouseEventArgs e)
@@ -60,6 +71,16 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
                 var screenPoint = new ScreenPoint(position.X, position.Y);
                 MouseDownCommand.Execute(screenPoint);
                 e.Handled = true;
+            }
+        }
+
+        private void OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (MouseUpCommand != null && MouseUpCommand.CanExecute(null))
+            {
+                var position = e.GetPosition(AssociatedObject);
+                var screenPoint = new ScreenPoint(position.X, position.Y);
+                MouseUpCommand.Execute(screenPoint);
             }
         }
     }

@@ -11,6 +11,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         public ICommand ResetCommand { get; }
         public ICommand MouseMoveCommand { get; }
         public ICommand MouseDownCommand { get; }
+        public ICommand MouseUpCommand { get; }
         
         // ツールチップカスタマイズ用のコマンド
         public ICommand UseDefaultTooltipCommand { get; }
@@ -26,6 +27,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         private ParallelCoordinatesSeries? _currentSeries;
         private bool _isPointAdditionMode;
         private bool _hasAddedPoint;
+        private PointAdditionHandler? _pointAdditionHandler;
 
         /// <summary>
         /// 点追加モードが有効かどうか
@@ -69,7 +71,14 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         /// <summary>
         /// 点追加の状態テキスト
         /// </summary>
-        public string PointAdditionStatusText => HasAddedPoint ? "追加された点: 1個" : "追加された点: 0個";
+        public string PointAdditionStatusText
+        {
+            get
+            {
+                int count = _pointAdditionHandler?.AddedPointsCount ?? 0;
+                return $"追加された点: {count}個";
+            }
+        }
 
         public ParallelCoordinatesViewModel()
         {
@@ -79,6 +88,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             ResetCommand = new RelayCommand(ResetHighlightAndSelection);
             MouseMoveCommand = new RelayCommand<ScreenPoint>(HandleMouseMove);
             MouseDownCommand = new RelayCommand<ScreenPoint>(HandleMouseDown);
+            MouseUpCommand = new RelayCommand<ScreenPoint>(HandleMouseUp);
             
             // ツールチップカスタマイズ用コマンドを初期化
             UseDefaultTooltipCommand = new RelayCommand(UseDefaultTooltip);
@@ -90,6 +100,32 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             ClearAddedPointsCommand = new RelayCommand(ClearAddedPoints);
 
             CreateSampleData();
+            
+            // ハンドラーベースの設計を使用
+            SetupHandlers();
+        }
+
+        /// <summary>
+        /// インタラクションハンドラーを設定します
+        /// </summary>
+        private void SetupHandlers()
+        {
+            if (_currentSeries == null)
+            {
+                return;
+            }
+
+            // 点追加ハンドラーを作成して追加
+            _pointAdditionHandler = new PointAdditionHandler
+            {
+                IsEnabled = false // 初期状態では無効
+            };
+            
+            // 点追加イベントを購読
+            _pointAdditionHandler.PointAdded += OnPointAdded;
+            
+            // シリーズにハンドラーを追加
+            _currentSeries.InteractionHandlers.Add(_pointAdditionHandler);
         }
 
         private void CreateSampleData()
@@ -188,7 +224,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             var parallelSeries = PlotModel.Series.OfType<ParallelCoordinatesSeries>().FirstOrDefault();
             if (parallelSeries != null)
             {
-                parallelSeries.GetNearestPoint(screenPoint, false);
+                parallelSeries.HandleMouseMove(screenPoint);
             }
         }
 
@@ -201,15 +237,34 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             var parallelSeries = PlotModel.Series.OfType<ParallelCoordinatesSeries>().FirstOrDefault();
             if (parallelSeries != null)
             {
-                bool hadPoint = parallelSeries.AddedPoint != null;
+                bool hadPoint = _pointAdditionHandler?.HasCurrentPoint ?? false;
                 parallelSeries.HandleMouseDown(screenPoint);
                 
                 // 点の状態が変更された場合は更新
-                bool hasPoint = parallelSeries.AddedPoint != null;
-                if (hadPoint != hasPoint)
+                if (_pointAdditionHandler != null)
                 {
-                    HasAddedPoint = hasPoint;
+                    bool hasPoint = _pointAdditionHandler.HasCurrentPoint;
+                    int count = _pointAdditionHandler.AddedPointsCount;
+                    
+                    if (hadPoint != hasPoint || count > 0)
+                    {
+                        HasAddedPoint = hasPoint || count > 0;
+                        OnPropertyChanged(nameof(PointAdditionStatusText));
+                    }
                 }
+            }
+        }
+
+        /// <summary>
+        /// マウスアップ時の処理
+        /// </summary>
+        /// <param name="screenPoint">スクリーン座標</param>
+        private void HandleMouseUp(ScreenPoint screenPoint)
+        {
+            var parallelSeries = PlotModel.Series.OfType<ParallelCoordinatesSeries>().FirstOrDefault();
+            if (parallelSeries != null)
+            {
+                parallelSeries.HandleMouseUp(screenPoint);
             }
         }
 
@@ -303,13 +358,14 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         /// </summary>
         private void TogglePointAdditionMode()
         {
-            if (_currentSeries != null)
+            if (_pointAdditionHandler != null)
             {
                 IsPointAdditionMode = !IsPointAdditionMode;
-                _currentSeries.IsPointAdditionMode = IsPointAdditionMode;
+                _pointAdditionHandler.IsEnabled = IsPointAdditionMode;
                 
                 // 追加された点の状態を更新
-                HasAddedPoint = _currentSeries.AddedPoint != null;
+                HasAddedPoint = _pointAdditionHandler.HasCurrentPoint || _pointAdditionHandler.AddedPointsCount > 0;
+                OnPropertyChanged(nameof(PointAdditionStatusText));
             }
         }
 
@@ -318,13 +374,31 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         /// </summary>
         private void ClearAddedPoints()
         {
-            if (_currentSeries != null)
+            if (_pointAdditionHandler != null)
             {
-                _currentSeries.ClearAddedPoints();
+                _pointAdditionHandler.ClearCurrentPoint();
                 HasAddedPoint = false;
+                OnPropertyChanged(nameof(PointAdditionStatusText));
             }
         }
 
+        /// <summary>
+        /// 新しいプロット点が追加されたときのイベントハンドラ
+        /// </summary>
+        /// <param name="sender">イベント発生元</param>
+        /// <param name="e">イベント引数</param>
+        private void OnPointAdded(object? sender, PointAddedEventArgs e)
+        {
+            // プロットモデルを再描画して新しい点を表示
+            PlotModel.InvalidatePlot(true);
+            
+            // 追加された点の状態を更新
+            if (_pointAdditionHandler != null)
+            {
+                HasAddedPoint = _pointAdditionHandler.HasCurrentPoint || _pointAdditionHandler.AddedPointsCount > 0;
+                OnPropertyChanged(nameof(PointAdditionStatusText));
+            }
+        }
 
         protected virtual void OnPropertyChanged(string propertyName)
         {

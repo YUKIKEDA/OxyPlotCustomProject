@@ -218,7 +218,7 @@
             Margin="10"
             Model="{Binding PlotModel}">
             <i:Interaction.Behaviors>
-                <behavior:PlotViewMouseBehavior MouseDownCommand="{Binding MouseDownCommand}" MouseMoveCommand="{Binding MouseMoveCommand}" />
+                <behavior:PlotViewMouseBehavior MouseDownCommand="{Binding MouseDownCommand}" MouseMoveCommand="{Binding MouseMoveCommand}" MouseUpCommand="{Binding MouseUpCommand}" />
             </i:Interaction.Behaviors>
         </oxy:PlotView>
     </Grid>
