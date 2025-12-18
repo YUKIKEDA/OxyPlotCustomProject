@@ -433,11 +433,13 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             double plotTop = PlotModel.PlotArea.Top + PlotAreaMargin;
             double plotBottom = PlotModel.PlotArea.Bottom - PlotAreaMargin;
             
+            // 元のRangeに基づいて目盛りを描画（表示範囲は変更しない）
             for (int t = 0; t <= AxisTickCount; t++)
             {
-                // 目盛りの値を計算（最小値から最大値まで等間隔で分割）
+                // 目盛りの値を計算（元のRangeの最小値から最大値まで等間隔で分割）
                 double value = dimension.Range[0] + (dimension.Range[1] - dimension.Range[0]) * t / AxisTickCount;
-                // 値を0-1の範囲に正規化（最小値=0, 最大値=1）
+                
+                // 値を元のRangeに基づいて0-1の範囲に正規化
                 double normalizedValue = (value - dimension.Range[0]) / (dimension.Range[1] - dimension.Range[0]);
                 // 正規化された値をY座標に変換（下から上に向かって配置）
                 double y = plotBottom - normalizedValue * availableHeight;
@@ -493,6 +495,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             for (int lineIndex = 0; lineIndex < valueCount; lineIndex++)
             {
                 var screenPoints = new List<ScreenPoint>();
+                bool isInRange = true; // 表示範囲内かどうか
 
                 // 各次元の値を取得してスクリーン座標に変換
                 for (int dimIndex = 0; dimIndex < Dimensions.Count; dimIndex++)
@@ -505,6 +508,14 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
                     }
 
                     double value = dimension.Values[lineIndex];
+                    
+                    // 表示範囲内かチェック（フィルタリング用）
+                    if (value < dimension.DisplayRangeMin || value > dimension.DisplayRangeMax)
+                    {
+                        isInRange = false;
+                    }
+                    
+                    // 座標計算は元のRangeに基づく（表示範囲は変更しない）
                     double normalizedValue = (value - dimension.Range[0]) / (dimension.Range[1] - dimension.Range[0]);
                     
                     // Y座標を画面座標に変換（余白を考慮）
@@ -515,8 +526,8 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
                     screenPoints.Add(new ScreenPoint(x, y));
                 }
 
-                // この線の色と太さを決定
-                var (lineColor, thickness) = GetLineVisualProperties(lineIndex);
+                // この線の色と太さを決定（範囲外の場合は薄く表示）
+                var (lineColor, thickness) = GetLineVisualProperties(lineIndex, isInRange);
 
                 // 線分として描画
                 if (screenPoints.Count > 1)
@@ -542,15 +553,21 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         /// 指定したライン番号の視覚的プロパティ（色、太さ）を取得します
         /// </summary>
         /// <param name="lineIndex">ラインのインデックス</param>
+        /// <param name="isInRange">表示範囲内かどうか</param>
         /// <returns>色と太さのタプル</returns>
-        private (OxyColor color, double thickness) GetLineVisualProperties(int lineIndex)
+        private (OxyColor color, double thickness) GetLineVisualProperties(int lineIndex, bool isInRange = true)
         {
             var baseColor = GetBaseLineColor(lineIndex);
             double opacity = LineOpacity;
             double thickness = LineThickness;
 
+            // 表示範囲外の場合は薄く表示
+            if (!isInRange)
+            {
+                opacity = 0.1; // 範囲外の線は非常に薄く
+            }
             // ハイライト状態
-            if (lineIndex == HighlightedLineIndex)
+            else if (lineIndex == HighlightedLineIndex)
             {
                 opacity = HighlightLineOpacity;
                 thickness = HighlightLineThickness;
@@ -1091,11 +1108,20 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             // インタラクションハンドラーが優先的に処理（ドラッグ終了）
             foreach (var handler in InteractionHandlers)
             {
-                if (handler.IsEnabled && handler is PointAdditionHandler pointHandler)
+                if (handler.IsEnabled)
                 {
-                    pointHandler.EndDragging();
-                    PlotModel?.InvalidatePlot(false);
-                    return;
+                    if (handler is PointAdditionHandler pointHandler)
+                    {
+                        pointHandler.EndDragging();
+                        PlotModel?.InvalidatePlot(false);
+                        return;
+                    }
+                    else if (handler is AxisRangeHandler rangeHandler)
+                    {
+                        rangeHandler.EndDragging();
+                        PlotModel?.InvalidatePlot(false);
+                        return;
+                    }
                 }
             }
         }
@@ -1188,6 +1214,16 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         public string[]? TickText { get; set; }
 
         /// <summary>
+        /// 表示範囲の最小値（ハンドルで調整可能）
+        /// </summary>
+        public double DisplayRangeMin { get; set; }
+
+        /// <summary>
+        /// 表示範囲の最大値（ハンドルで調整可能）
+        /// </summary>
+        public double DisplayRangeMax { get; set; }
+
+        /// <summary>
         /// ParallelDimensionの新しいインスタンスを初期化します
         /// </summary>
         /// <param name="label">軸のラベル</param>
@@ -1209,6 +1245,10 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             {
                 Range = new double[] { 0, 1 };
             }
+
+            // 表示範囲を初期化（初期値はRangeと同じ）
+            DisplayRangeMin = Range[0];
+            DisplayRangeMax = Range[1];
         }
 
         /// <summary>
@@ -1222,6 +1262,10 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             Label = label;
             Values = values;
             Range = range;
+
+            // 表示範囲を初期化（初期値はRangeと同じ）
+            DisplayRangeMin = Range[0];
+            DisplayRangeMax = Range[1];
         }
     }
 

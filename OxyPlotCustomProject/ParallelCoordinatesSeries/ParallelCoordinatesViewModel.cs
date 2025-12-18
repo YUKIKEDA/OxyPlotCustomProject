@@ -28,6 +28,7 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
         private bool _isPointAdditionMode;
         private bool _hasAddedPoint;
         private PointAdditionHandler? _pointAdditionHandler;
+        private AxisRangeHandler? _axisRangeHandler;
 
         /// <summary>
         /// 点追加モードが有効かどうか
@@ -124,8 +125,15 @@ namespace OxyPlotCustomProject.ParallelCoordinatesSeries
             // 点追加イベントを購読
             _pointAdditionHandler.PointAdded += OnPointAdded;
             
+            // 軸範囲ハンドラーを作成して追加（常に有効）
+            _axisRangeHandler = new AxisRangeHandler
+            {
+                IsEnabled = true
+            };
+            
             // シリーズにハンドラーを追加
             _currentSeries.InteractionHandlers.Add(_pointAdditionHandler);
+            _currentSeries.InteractionHandlers.Add(_axisRangeHandler);
         }
 
         private void CreateSampleData()
